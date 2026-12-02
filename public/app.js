@@ -264,9 +264,9 @@ async function loadDisplayName(email) {
   }
 }
 
-// ---------- Views (hash routing: #/lookup, #/sweep) ----------
+// ---------- Views (hash routing: #/lookup, #/sweep, #/google-accounts) ----------
 
-const VIEWS = { lookup: "Address Lookup", sweep: "Org Sweep" };
+const VIEWS = { lookup: "Address Lookup", sweep: "Org Sweep", "google-accounts": "Google Accounts" };
 
 function currentView() {
   const v = location.hash.replace(/^#\/?/, "");

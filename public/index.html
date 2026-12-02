@@ -38,6 +38,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18" /><path d="M3 12h18" /><path d="M3 18h12" /><circle cx="19" cy="18" r="2" /></svg>
             Org sweep
           </a>
+          <a class="nav-item nav-sub" href="#/google-accounts" data-view="google-accounts">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+            Google accounts
+          </a>
         </nav>
 
         <div class="sidebar-foot">
@@ -184,16 +188,22 @@
             </div>
             <p id="sweep-note" class="muted note"></p>
           </section>
+        </div>
+
+        <div id="view-google-accounts" data-view-panel="google-accounts" hidden>
+          <header class="page-head">
+            <h1>linux.com aliases with Google accounts</h1>
+            <p class="subtitle">
+              Every ForwardEmail <span class="sweep-fdomain">@linux.com</span> alias that also has a Google account for the
+              same address: in this Workspace (user, alias or group) or an unmanaged personal Google account.
+            </p>
+          </header>
 
           <section class="section">
             <h2 class="section-title">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
-              linux.com aliases with Google accounts
+              Run
             </h2>
-            <p class="section-intro muted">
-              Every ForwardEmail <span class="sweep-fdomain">@linux.com</span> alias that also has a Google account for the
-              same address: in this Workspace (user, alias or group) or an unmanaged personal Google account.
-            </p>
             <div class="panel sweep-actions">
               <button type="button" id="ga-run" class="btn btn-primary">Run check</button>
               <button type="button" id="ga-csv" class="btn btn-secondary" disabled>
