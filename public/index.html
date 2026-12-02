@@ -184,6 +184,64 @@
             </div>
             <p id="sweep-note" class="muted note"></p>
           </section>
+
+          <section class="section">
+            <h2 class="section-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+              linux.com aliases with Google accounts
+            </h2>
+            <p class="section-intro muted">
+              Every ForwardEmail <span class="sweep-fdomain">@linux.com</span> alias that also has a Google account for the
+              same address: in this Workspace (user, alias or group) or an unmanaged personal Google account.
+            </p>
+            <div class="panel sweep-actions">
+              <button type="button" id="ga-run" class="btn btn-primary">Run check</button>
+              <button type="button" id="ga-csv" class="btn btn-secondary" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M5 21h14" /></svg>
+                Download CSV
+              </button>
+              <p id="ga-status" class="status" role="status" aria-live="polite"></p>
+            </div>
+          </section>
+
+          <section class="section" id="ga-results" hidden>
+            <h2 class="section-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg>
+              Google accounts report
+              <span class="chip" id="ga-generated"></span>
+            </h2>
+
+            <div class="stats" id="ga-stats"></div>
+
+            <div class="table-tools">
+              <label for="ga-filter" class="sr-only">Filter rows</label>
+              <input id="ga-filter" class="filter" type="search" placeholder="Filter by alias, account, name or recipient" spellcheck="false" autocomplete="off" />
+              <label for="ga-kind" class="sr-only">Account type</label>
+              <select id="ga-kind" class="select">
+                <option value="all">All Google accounts</option>
+                <option value="workspace">In this Workspace</option>
+                <option value="unmanaged">Unmanaged personal accounts</option>
+              </select>
+              <span id="ga-count" class="muted"></span>
+            </div>
+
+            <div class="table-wrap">
+              <table class="report">
+                <thead>
+                  <tr>
+                    <th scope="col">linux.com alias</th>
+                    <th scope="col">Google account</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Mail goes to</th>
+                    <th scope="col">ForwardEmail forwards to</th>
+                  </tr>
+                </thead>
+                <tbody id="ga-rows"></tbody>
+              </table>
+              <p id="ga-empty" class="empty" hidden>No linux.com aliases with Google accounts.</p>
+            </div>
+            <p id="ga-note" class="muted note"></p>
+          </section>
         </div>
       </main>
     </div>

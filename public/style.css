@@ -465,3 +465,15 @@ table.report tr.flag-review td:first-child { box-shadow: inset 3px 0 0 var(--war
   .btn-primary { flex: 1 1 100%; }
 }
 table.report td:first-child { min-width: 210px; }
+
+.section-intro { margin: -4px 2px 12px; }
+.select {
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface);
+  color: var(--text);
+}
+.select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 148, 255, 0.18); }
