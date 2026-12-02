@@ -131,6 +131,20 @@ The **Org sweep** page (`#/sweep`, API `GET /api/sweep`) lists every **active** 
 - **How it works:** it reads the whole Google user list (500 per page) and the whole ForwardEmail alias list once, then joins them in memory, so a run takes a handful of API calls rather than one per address. Catch-all (`*`) and regex aliases can't be matched by name; the report says how many were skipped.
 - **Permissions:** no new ones. It uses the existing `admin.directory.user.readonly` delegation and the ForwardEmail token. Each run logs a `sweep` event with the actor and counts (no addresses) to Workers Logs.
 
+### linux.com aliases with Google accounts
+
+The second section on the Org sweep page (API `GET /api/sweep/google-accounts`, code in [src/google-accounts.ts](src/google-accounts.ts)) works the other way round. It starts from **every explicit ForwardEmail `@linux.com` alias** and lists those that also have a Google account for the same address, whether or not that account is in our Workspace.
+
+| Type | Source | Mail to the linux.com address goes to |
+| --- | --- | --- |
+| Workspace user, user alias, group or group alias (suspended and archived users included) | Directory `users.list` and `groups.list` (all users, not just active ones) | Google Workspace, which takes priority over ForwardEmail |
+| Unmanaged personal Google account (with its invitation state) | Cloud Identity `userinvitations.list`, the same list as Admin → Unmanaged users → Personal accounts | ForwardEmail, since a personal Google login doesn't change mail routing |
+
+- **Limits:** Google omits personal accounts created in the last 48 hours. Accounts owned by *other* organizations, and conflicting accounts, can't be listed at all; use the single-address lookup for those (it reports "Google account outside this Workspace").
+- **If the unmanaged listing fails** (for example, the Cloud Identity scope isn't delegated), the report still shows the Workspace matches and says why personal accounts are missing.
+- **Output:** a filterable table and a CSV download. Each run logs a `google_accounts_sweep` event with counts only.
+- **Permissions:** no new ones. It uses the Directory user and group read-only scopes and the existing `cloud-identity.userinvitations.readonly` delegation.
+
 ## AI agents (MCP)
 
 `https://<WORKER_HOSTNAME>/mcp` is a read-only [Model Context Protocol](https://modelcontextprotocol.io) server ([src/mcp.ts](src/mcp.ts)). Agents such as Claude Code, Claude Desktop or Claude in Slack can use it to do what the page does.

@@ -379,3 +379,95 @@ export async function listDirectoryUsers(
 
   return { users, pages };
 }
+
+export interface DirectoryGroup {
+  email: string;
+  name: string | null;
+  /** Editable aliases plus domain-alias (non-editable) addresses. */
+  aliases: string[];
+}
+
+/** One paged GET against a Google API; throws PublicError on failure. */
+async function googleGetPage(api: string, url: string, token: string): Promise<Record<string, unknown>> {
+  const res = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: "application/json" } });
+  if (!res.ok) throw apiError(api, res.status, (await readGoogleError(res)).summary);
+  return (await res.json()) as Record<string, unknown>;
+}
+
+/** Lists every group in the Workspace customer (all domains), 200 per page. */
+export async function listDirectoryGroups(env: Env, maxPages = 100): Promise<{ groups: DirectoryGroup[]; pages: number }> {
+  const token = await accessToken(env, DIRECTORY_SCOPES, "directory", []);
+  const groups: DirectoryGroup[] = [];
+  let pageToken: string | undefined;
+  let pages = 0;
+  do {
+    if (pages >= maxPages) throw new PublicError(`Google group list exceeded ${maxPages} pages; aborting`);
+    const params = new URLSearchParams({
+      customer: "my_customer",
+      maxResults: "200",
+      fields: "nextPageToken,groups(email,name,aliases,nonEditableAliases)",
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+    const body = await googleGetPage("Google Directory API", `${DIRECTORY}/groups?${params}`, token);
+    for (const g of (body.groups as Record<string, unknown>[] | undefined) ?? []) {
+      groups.push({
+        email: String(g.email ?? ""),
+        name: typeof g.name === "string" && g.name ? g.name : null,
+        aliases: [...strings(g.aliases), ...strings(g.nonEditableAliases)],
+      });
+    }
+    pageToken = typeof body.nextPageToken === "string" && body.nextPageToken ? body.nextPageToken : undefined;
+    pages++;
+  } while (pageToken);
+  return { groups, pages };
+}
+
+export type InvitationState = "NOT_YET_SENT" | "INVITED" | "ACCEPTED" | "DECLINED" | "STATE_UNSPECIFIED";
+
+export interface UnmanagedAccount {
+  email: string;
+  state: InvitationState;
+  updateTime: string | null;
+}
+
+/**
+ * Lists the customer's unmanaged (personal, consumer) Google accounts on its
+ * verified domains via Cloud Identity userinvitations.list, 200 per page.
+ * Needs the cloud-identity.userinvitations.readonly delegation. Google notes
+ * accounts created in the last 48 hours do not appear yet.
+ */
+export async function listUnmanagedAccounts(
+  env: Env,
+  maxPages = 200,
+): Promise<{ accounts: UnmanagedAccount[]; pages: number }> {
+  const directoryToken = await accessToken(env, DIRECTORY_SCOPES, "directory", []);
+  const customerId = await selfCheck(env, directoryToken, []);
+  if (!customerId) throw new PublicError("Could not read the Workspace customer ID (admin subject self-check failed)");
+  const token = await accessToken(env, CLOUD_IDENTITY_SCOPES, "cloudidentity", []);
+
+  const accounts: UnmanagedAccount[] = [];
+  let pageToken: string | undefined;
+  let pages = 0;
+  do {
+    if (pages >= maxPages) throw new PublicError(`Unmanaged account list exceeded ${maxPages} pages; aborting`);
+    const params = new URLSearchParams({ pageSize: "200" });
+    if (pageToken) params.set("pageToken", pageToken);
+    const url = `${CLOUD_IDENTITY}/customers/${encodeURIComponent(customerId)}/userinvitations?${params}`;
+    const body = await googleGetPage("Cloud Identity API", url, token);
+    for (const inv of (body.userInvitations as Record<string, unknown>[] | undefined) ?? []) {
+      const name = typeof inv.name === "string" ? inv.name : "";
+      const marker = "/userinvitations/";
+      const at = name.indexOf(marker);
+      if (at === -1) continue;
+      const state = typeof inv.state === "string" ? (inv.state as InvitationState) : "STATE_UNSPECIFIED";
+      accounts.push({
+        email: decodeURIComponent(name.slice(at + marker.length)).toLowerCase(),
+        state,
+        updateTime: typeof inv.updateTime === "string" ? inv.updateTime : null,
+      });
+    }
+    pageToken = typeof body.nextPageToken === "string" && body.nextPageToken ? body.nextPageToken : undefined;
+    pages++;
+  } while (pageToken);
+  return { accounts, pages };
+}
