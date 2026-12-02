@@ -133,7 +133,7 @@ The **Org sweep** page (`#/sweep`, API `GET /api/sweep`) lists every **active** 
 
 ### linux.com aliases with Google accounts
 
-The second section on the Org sweep page (API `GET /api/sweep/google-accounts`, code in [src/google-accounts.ts](src/google-accounts.ts)) works the other way round. It starts from **every explicit ForwardEmail `@linux.com` alias** and lists those that also have a Google account for the same address, whether or not that account is in our Workspace.
+The **Google accounts** page, listed under Org sweep in the sidebar (`#/google-accounts`, API `GET /api/sweep/google-accounts`, code in [src/google-accounts.ts](src/google-accounts.ts)) works the other way round. It starts from **every explicit ForwardEmail `@linux.com` alias** and lists those that also have a Google account for the same address, whether or not that account is in our Workspace.
 
 | Type | Source | Mail to the linux.com address goes to |
 | --- | --- | --- |
