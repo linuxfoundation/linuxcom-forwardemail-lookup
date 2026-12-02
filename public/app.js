@@ -447,17 +447,156 @@ function sweepCsv(report) {
   return lines.join("\r\n") + "\r\n";
 }
 
-function downloadSweepCsv() {
-  if (!sweepReport) return;
-  const blob = new Blob(["﻿", sweepCsv(sweepReport)], { type: "text/csv;charset=utf-8" });
+function downloadCsv(filename, content) {
+  const blob = new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `linuxcom-org-sweep-${sweepReport.generatedAt.slice(0, 10)}.csv`;
+  a.download = filename;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadSweepCsv() {
+  if (!sweepReport) return;
+  downloadCsv(`linuxcom-org-sweep-${sweepReport.generatedAt.slice(0, 10)}.csv`, sweepCsv(sweepReport));
+}
+
+// ---------- linux.com aliases with Google accounts ----------
+
+let gaReport = null;
+
+const GA_KIND_LABEL = {
+  user: "Workspace user",
+  "user-alias": "Alias of a Workspace user",
+  group: "Workspace group",
+  "group-alias": "Alias of a Workspace group",
+  unmanaged: "Personal Google account (unmanaged)",
+};
+
+function setGaStatus(textValue, kind = "", withReload = false) {
+  const el = $("ga-status");
+  el.className = `status ${kind}`.trim();
+  el.textContent = textValue;
+  if (withReload) el.append(" ", reloadLink());
+}
+
+function gaRowsShown() {
+  if (!gaReport) return [];
+  const q = $("ga-filter").value.trim().toLowerCase();
+  const kind = $("ga-kind").value;
+  return gaReport.rows.filter((r) => {
+    if (kind === "workspace" && r.googleKind === "unmanaged") return false;
+    if (kind === "unmanaged" && r.googleKind !== "unmanaged") return false;
+    if (!q) return true;
+    return [r.forwardEmailAlias, r.googleAccount, r.googleName, ...r.forwardEmailRecipients]
+      .some((v) => v && String(v).toLowerCase().includes(q));
+  });
+}
+
+function renderGaRows() {
+  const rows = gaRowsShown();
+  const tbody = $("ga-rows");
+  tbody.replaceChildren();
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    const alias = cell(tr, text(r.forwardEmailAlias, "strong"));
+    if (r.aliasEnabled === false) alias.append(pill("Disabled", "neutral"));
+    const acct = cell(tr, text(r.googleAccount));
+    if (r.googleName) acct.append(text(r.googleName, "sub"));
+    const type = cell(tr, text(GA_KIND_LABEL[r.googleKind] || r.googleKind));
+    if (r.googleStatus) type.append(pill(r.googleStatus, r.googleStatus === "suspended" || r.googleStatus === "archived" ? "warn" : "neutral"));
+    cell(tr, r.receivesMail === "google-workspace" ? pill("Google Workspace", "warn") : pill("ForwardEmail", "ok"));
+    const fwd = cell(tr);
+    if (r.forwardEmailRecipients.length) for (const x of r.forwardEmailRecipients) fwd.append(text(x));
+    else fwd.append(text("—", "sub"));
+    tbody.append(tr);
+  }
+  const total = gaReport ? gaReport.rows.length : 0;
+  $("ga-count").textContent = rows.length === total ? `${total} rows` : `${rows.length} of ${total} rows`;
+  $("ga-empty").hidden = rows.length > 0;
+}
+
+function renderGa(report) {
+  gaReport = report;
+  const s = report.stats;
+  $("ga-generated").textContent = new Date(report.generatedAt).toLocaleString();
+  const unmanagedOk = report.unmanagedCheck.status === "ok";
+  $("ga-stats").replaceChildren(
+    stat(`${report.domain} aliases checked`, s.forwardEmailAliases - s.forwardEmailAliasesSkipped),
+    stat("With a Google account", s.withGoogleAccount, s.withGoogleAccount ? "accent" : ""),
+    stat("In this Workspace", s.inWorkspace, s.inWorkspace ? "warn" : ""),
+    stat("Unmanaged personal", unmanagedOk ? s.unmanaged : "n/a"),
+  );
+  const notes = [];
+  if (s.forwardEmailReportedTotal !== null && s.forwardEmailReportedTotal !== s.forwardEmailAliases) {
+    notes.push(
+      `Incomplete: ForwardEmail reported ${s.forwardEmailReportedTotal} aliases but ${s.forwardEmailAliases} were read, so some aliases are missing from this report.`,
+    );
+  }
+  notes.push(
+    `In Workspace: ${s.users} users, ${s.userAliases} user aliases, ${s.groups} groups, ${s.groupAliases} group aliases. ` +
+      `Mail to these addresses is delivered by Google Workspace, not the ForwardEmail alias.`,
+  );
+  if (unmanagedOk) {
+    notes.push(
+      `${s.unmanagedOnDomain} unmanaged personal Google accounts use a @${report.domain} login; ${s.unmanaged} of them match a ForwardEmail alias. ` +
+        "Google omits personal accounts created in the last 48 hours, and accounts owned by other organizations can't be listed.",
+    );
+  } else {
+    notes.push(`Unmanaged personal accounts could not be checked: ${report.unmanagedCheck.error}`);
+  }
+  if (s.forwardEmailAliasesSkipped) notes.push(`${s.forwardEmailAliasesSkipped} catch-all/regex aliases were not compared.`);
+  notes.push(`Took ${(s.durationMs / 1000).toFixed(1)} s.`);
+  $("ga-note").textContent = notes.join(" ");
+  $("ga-results").hidden = false;
+  $("ga-csv").disabled = false;
+  renderGaRows();
+}
+
+async function runGa() {
+  $("ga-run").disabled = true;
+  $("ga-csv").disabled = true;
+  setGaStatus("Checking every linux.com alias against Google… this can take a minute.", "busy");
+  try {
+    const report = await api("/api/sweep/google-accounts");
+    renderGa(report);
+    const s = report.stats;
+    if (s.forwardEmailReportedTotal !== null && s.forwardEmailReportedTotal !== s.forwardEmailAliases) {
+      setGaStatus(`Incomplete report: only ${s.forwardEmailAliases} of ${s.forwardEmailReportedTotal} ForwardEmail aliases were read.`, "error");
+    } else {
+      setGaStatus("");
+    }
+  } catch (err) {
+    setGaStatus(err.message, "error", err instanceof SessionError);
+    $("ga-csv").disabled = !gaReport;
+  } finally {
+    $("ga-run").disabled = false;
+  }
+}
+
+function gaCsv(report) {
+  const header = [
+    "linux_com_alias", "alias_enabled", "google_account", "google_name", "google_type", "google_status",
+    "mail_goes_to", "forwardemail_forwards_to",
+  ];
+  const lines = [header.map(csvCell).join(",")];
+  for (const r of report.rows) {
+    lines.push([
+      r.forwardEmailAlias, r.aliasEnabled === null ? "" : r.aliasEnabled ? "yes" : "no",
+      r.googleAccount, r.googleName, r.googleKind, r.googleStatus,
+      r.receivesMail === "google-workspace" ? "google workspace" : "forwardemail",
+      r.forwardEmailRecipients.join("; "),
+    ].map(csvCell).join(","));
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+
+function downloadGaCsv() {
+  if (!gaReport) return;
+  downloadCsv(`linuxcom-google-accounts-${gaReport.generatedAt.slice(0, 10)}.csv`, gaCsv(gaReport));
 }
 
 async function init() {
@@ -467,6 +606,10 @@ async function init() {
   $("sweep-filter").addEventListener("input", renderSweepRows);
   $("sweep-elsewhere").addEventListener("change", renderSweepRows);
   $("sweep-review").addEventListener("change", renderSweepRows);
+  $("ga-run").addEventListener("click", runGa);
+  $("ga-csv").addEventListener("click", downloadGaCsv);
+  $("ga-filter").addEventListener("input", renderGaRows);
+  $("ga-kind").addEventListener("change", renderGaRows);
   window.addEventListener("hashchange", showView);
   showView();
 

@@ -2,6 +2,7 @@ import { AuthError, requireAccess } from "./access";
 import { PublicError, type Env } from "./env";
 import { performLookup } from "./lookup";
 import { handleMcp } from "./mcp";
+import { performGoogleAccountsSweep } from "./google-accounts";
 import { performSweep } from "./sweep";
 import { normalizeLocalPart } from "./validate";
 
@@ -15,6 +16,16 @@ async function handleSweep(env: Env, actor: string): Promise<Response> {
     return json(await performSweep(env, actor));
   } catch (err) {
     console.error(JSON.stringify({ event: "sweep_error", actor, message: (err as Error)?.message }));
+    return json({ error: err instanceof PublicError ? err.message : "Unexpected error" }, 502);
+  }
+}
+
+/** linux.com aliases that also have a Google account (Workspace or unmanaged). */
+async function handleGoogleAccountsSweep(env: Env, actor: string): Promise<Response> {
+  try {
+    return json(await performGoogleAccountsSweep(env, actor));
+  } catch (err) {
+    console.error(JSON.stringify({ event: "google_accounts_sweep_error", actor, message: (err as Error)?.message }));
     return json({ error: err instanceof PublicError ? err.message : "Unexpected error" }, 502);
   }
 }
@@ -67,6 +78,8 @@ export default {
         return handleLookup(url, env, actor);
       case "/api/sweep":
         return handleSweep(env, actor);
+      case "/api/sweep/google-accounts":
+        return handleGoogleAccountsSweep(env, actor);
       default:
         return json({ error: "Not found" }, 404);
     }
