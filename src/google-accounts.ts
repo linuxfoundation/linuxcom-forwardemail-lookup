@@ -33,6 +33,8 @@ export interface GoogleAccountsReport {
   stats: {
     forwardEmailAliases: number;
     forwardEmailAliasesSkipped: number;
+    /** X-Item-Count from ForwardEmail; if it differs from forwardEmailAliases the alias list was incomplete. */
+    forwardEmailReportedTotal: number | null;
     withGoogleAccount: number;
     inWorkspace: number;
     users: number;
@@ -40,7 +42,7 @@ export interface GoogleAccountsReport {
     groups: number;
     groupAliases: number;
     unmanaged: number;
-    /** All unmanaged personal accounts on the domain, matched to an alias or not. */
+    /** Unmanaged personal accounts on the domain (accepted invitations excluded), matched to an alias or not. */
     unmanagedOnDomain: number;
     workspaceUsersListed: number;
     workspaceGroupsListed: number;
@@ -103,6 +105,9 @@ export async function runGoogleAccountsSweep(env: Env, now: () => number = Date.
   let unmanagedOnDomain = 0;
   if (unmanaged.ok) {
     for (const acct of unmanaged.accounts) {
+      // An ACCEPTED invitation means the account has joined the Workspace and
+      // is managed now; it is not a personal account.
+      if (acct.state === "ACCEPTED") continue;
       if (!acct.email.endsWith(suffix)) continue;
       unmanagedOnDomain++;
       claim(acct.email, { kind: "unmanaged", account: acct.email, name: null, status: STATE_LABEL[acct.state] ?? acct.state });
@@ -139,6 +144,7 @@ export async function runGoogleAccountsSweep(env: Env, now: () => number = Date.
     stats: {
       forwardEmailAliases: fe.aliases.length,
       forwardEmailAliasesSkipped: skipped,
+      forwardEmailReportedTotal: fe.reportedTotal,
       withGoogleAccount: rows.length,
       inWorkspace: rows.filter((r) => r.googleKind !== "unmanaged").length,
       users: count("user"),

@@ -530,10 +530,16 @@ function renderGa(report) {
     stat("In this Workspace", s.inWorkspace, s.inWorkspace ? "warn" : ""),
     stat("Unmanaged personal", unmanagedOk ? s.unmanaged : "n/a"),
   );
-  const notes = [
+  const notes = [];
+  if (s.forwardEmailReportedTotal !== null && s.forwardEmailReportedTotal !== s.forwardEmailAliases) {
+    notes.push(
+      `Incomplete: ForwardEmail reported ${s.forwardEmailReportedTotal} aliases but ${s.forwardEmailAliases} were read, so some aliases are missing from this report.`,
+    );
+  }
+  notes.push(
     `In Workspace: ${s.users} users, ${s.userAliases} user aliases, ${s.groups} groups, ${s.groupAliases} group aliases. ` +
       `Mail to these addresses is delivered by Google Workspace, not the ForwardEmail alias.`,
-  ];
+  );
   if (unmanagedOk) {
     notes.push(
       `${s.unmanagedOnDomain} unmanaged personal Google accounts use a @${report.domain} login; ${s.unmanaged} of them match a ForwardEmail alias. ` +
@@ -555,8 +561,14 @@ async function runGa() {
   $("ga-csv").disabled = true;
   setGaStatus("Checking every linux.com alias against Google… this can take a minute.", "busy");
   try {
-    renderGa(await api("/api/sweep/google-accounts"));
-    setGaStatus("");
+    const report = await api("/api/sweep/google-accounts");
+    renderGa(report);
+    const s = report.stats;
+    if (s.forwardEmailReportedTotal !== null && s.forwardEmailReportedTotal !== s.forwardEmailAliases) {
+      setGaStatus(`Incomplete report: only ${s.forwardEmailAliases} of ${s.forwardEmailReportedTotal} ForwardEmail aliases were read.`, "error");
+    } else {
+      setGaStatus("");
+    }
   } catch (err) {
     setGaStatus(err.message, "error", err instanceof SessionError);
     $("ga-csv").disabled = !gaReport;

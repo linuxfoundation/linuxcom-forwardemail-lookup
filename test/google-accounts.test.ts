@@ -110,6 +110,27 @@ describe("runGoogleAccountsSweep", () => {
     expect(q.get("query")).toBeNull();
   });
 
+  it("ignores accepted invitations: those accounts are managed now", async () => {
+    routes({
+      [FE_LIST]: feList([fe("joined"), fe("carol")]),
+      [INVITES]: pages("userInvitations", [[invite("joined@linux.com", "ACCEPTED"), invite("carol@linux.com", "DECLINED")]]),
+    });
+    const r = await runGoogleAccountsSweep(env);
+    expect(r.rows.map((x) => [x.forwardEmailAlias, x.googleStatus])).toEqual([["carol@linux.com", "invitation declined"]]);
+    expect(r.stats).toMatchObject({ unmanaged: 1, unmanagedOnDomain: 1 });
+  });
+
+  it("exposes ForwardEmail's reported total so an incomplete alias list is visible", async () => {
+    routes({
+      [FE_LIST]: () =>
+        new Response(JSON.stringify([fe("a"), fe("b")]), {
+          headers: { "content-type": "application/json", "x-page-count": "1", "x-item-count": "5" },
+        }),
+    });
+    const r = await runGoogleAccountsSweep(env);
+    expect(r.stats).toMatchObject({ forwardEmailAliases: 2, forwardEmailReportedTotal: 5 });
+  });
+
   it("prefers the Workspace owner when an address is also an unmanaged account", async () => {
     routes({
       [FE_LIST]: feList([fe("pat")]),
